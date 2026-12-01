@@ -15,11 +15,11 @@ theorem int_sq_nonneg (x : Int) : 0 ≤ x * x := by
   cases x with
   | ofNat n =>
     change 0 ≤ Int.ofNat (n * n)
-    exact Int.ofNat_nonneg (n * n)
+    exact Int.natCast_nonneg (n * n)
   | negSucc n =>
     have h : Int.negSucc n * Int.negSucc n = Int.ofNat ((n + 1) * (n + 1)) := rfl
     rw [h]
-    exact Int.ofNat_nonneg _
+    exact Int.natCast_nonneg _
 
 /-- Exact edgewise diagonal–complement identity: p_u + p_v - 1 = p_u p_v - (1 - p_u)(1 - p_v). -/
 theorem edge_diag_complement_identity (p_u p_v : Int) :
@@ -92,21 +92,16 @@ theorem sumSqList_nonneg (xs : List Int) : 0 ≤ sumSqList xs := by
     have hx := int_sq_nonneg x
     omega
 
-/-- Helper: integer scaling of linear combinations. -/
-private theorem int_scale_add (c a b : Int) : c * (a + b) = c * a + c * b := Int.mul_add c a b
-private theorem int_scale_sub (c a b : Int) : c * (a - b) = c * a - c * b := Int.mul_sub c a b
-
 /-- Exact polynomial ring identity certifying the sharp (4,2,4)-Holder constant 3/4:
     27*S^4 - 256*(S - T)^3 * T = (S - 4*T)^2 * (27*S^2 - 40*S*T + 16*T^2). -/
 theorem holder_424_polynomial_identity (S T : Int) :
     27 * (S * S * S * S) - 256 * ((S - T) * (S - T) * (S - T)) * T =
       (S - 4 * T) * (S - 4 * T) * (27 * S * S - 40 * S * T + 16 * T * T) := by
-  -- Express both sides in the 5 monomials m4=S^4, m3=S^3 T, m2=S^2 T^2, m1=S T^3, m0=T^4
-  set m4 := S * (S * (S * S))
-  set m3 := S * (S * (S * T))
-  set m2 := S * (S * (T * T))
-  set m1 := S * (T * (T * T))
-  set m0 := T * (T * (T * T))
+  let m4 := S * (S * (S * S))
+  let m3 := S * (S * (S * T))
+  let m2 := S * (S * (T * T))
+  let m1 := S * (T * (T * T))
+  let m0 := T * (T * (T * T))
   have e1 : (S - T) * (S - T) = S * S - 2 * (S * T) + T * T := by
     rw [Int.sub_mul, Int.mul_sub, Int.mul_sub, Int.mul_comm T S]
     omega
@@ -311,22 +306,19 @@ theorem n3_zero_excess_for_k_ge_2 (n m k : Nat) (hn : n ≤ 3) (hm : 2 * m ≤ n
 
 /-! ## Section 2: Exact Clifford–Radon–Hurwitz Bott Periodicity & Gauge-Rank Non-Monotonicity -/
 
-/-- Exact 2-adic valuation nu_2(d) for d : Nat (with nu_2(0) = 0). -/
-def nu2 : Nat → Nat
-  | 0 => 0
-  | n + 1 =>
-    if (n + 1) % 2 = 0 then
-      1 + nu2 ((n + 1) / 2)
-    else
-      0
-termination_by n => n
+/-- Structurally recursive exact 2-adic valuation nu_2(d) (reduces cleanly by rfl / decide). -/
+def nu2Aux : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, n =>
+    if n = 0 then 0
+    else if n % 2 = 0 then 1 + nu2Aux fuel (n / 2)
+    else 0
+
+def nu2 (d : Nat) : Nat := nu2Aux d d
 
 /-- Exact Radon–Hurwitz number rho(d) = 8*a + 2^b where nu_2(d) = 4*a + b (0 <= b < 4). -/
 def radonHurwitz (d : Nat) : Nat :=
-  let v := nu2 d
-  let a := v / 4
-  let b := v % 4
-  8 * a + (2 ^ b)
+  8 * (nu2 d / 4) + (2 ^ (nu2 d % 4))
 
 /-- Complex Clifford–Brouwer threshold: n_max^{U(d)} = 2 * nu_2(d) + 4. -/
 def nMaxComplex (d : Nat) : Nat := 2 * nu2 d + 4
@@ -334,19 +326,27 @@ def nMaxComplex (d : Nat) : Nat := 2 * nu2 d + 4
 /-- Real Orthogonal Radon–Hurwitz–Brouwer threshold: n_max^{O(d)} = rho(d) + 2. -/
 def nMaxReal (d : Nat) : Nat := radonHurwitz d + 2
 
+/-- Helper arithmetic bound on 2^(v % 4) vs 2*(v % 4) + 2. -/
+private theorem pow2_mod4_cases (v : Nat) :
+    (v % 4 = 0 → 2 ^ (v % 4) = 1) ∧
+    (v % 4 = 1 → 2 ^ (v % 4) = 2) ∧
+    (v % 4 = 2 → 2 ^ (v % 4) = 4) ∧
+    (v % 4 = 3 → 2 ^ (v % 4) = 8) := by
+  refine ⟨fun h => by rw [h], fun h => by rw [h], fun h => by rw [h], fun h => by rw [h]⟩
+
 /-- Universal Dominance Theorem: for EVERY d : Nat, Complex U(d) threshold >= Real O(d) threshold. -/
 theorem complex_dominates_real_threshold (d : Nat) :
     nMaxReal d ≤ nMaxComplex d := by
   unfold nMaxReal nMaxComplex radonHurwitz
-  set v := nu2 d
-  have hdiv : v = 4 * (v / 4) + v % 4 := (Nat.div_add_mod v 4).symm
-  have hlt : v % 4 < 4 := Nat.mod_lt v (by decide)
-  match hb : v % 4 with
-  | 0 => simp [hb]; omega
-  | 1 => simp [hb]; omega
-  | 2 => simp [hb]; omega
-  | 3 => simp [hb]; omega
-  | k + 4 => omega
+  have hdiv : nu2 d = 4 * (nu2 d / 4) + nu2 d % 4 := (Nat.div_add_mod (nu2 d) 4).symm
+  have hlt : nu2 d % 4 < 4 := Nat.mod_lt (nu2 d) (by decide)
+  have hc := pow2_mod4_cases (nu2 d)
+  have h0 : nu2 d % 4 = 0 ∨ nu2 d % 4 = 1 ∨ nu2 d % 4 = 2 ∨ nu2 d % 4 = 3 := by omega
+  rcases h0 with h | h | h | h
+  · have hp := hc.1 h; omega
+  · have hp := hc.2.1 h; omega
+  · have hp := hc.2.2.1 h; omega
+  · have hp := hc.2.2.2 h; omega
 
 /-- Exact Period-8 Real–Complex Bott Resonance Law:
     n_max^{U(d)} - n_max^{O(d)} depends ONLY on nu_2(d) mod 4, taking exact values:
@@ -360,19 +360,19 @@ theorem clifford_bott_resonance_mod4 (d : Nat) :
     (nu2 d % 4 = 2 → nMaxComplex d - nMaxReal d = 2) ∧
     (nu2 d % 4 = 3 → nMaxComplex d = nMaxReal d) := by
   unfold nMaxReal nMaxComplex radonHurwitz
-  set v := nu2 d
-  have hdiv : v = 4 * (v / 4) + v % 4 := (Nat.div_add_mod v 4).symm
+  have hdiv : nu2 d = 4 * (nu2 d / 4) + nu2 d % 4 := (Nat.div_add_mod (nu2 d) 4).symm
+  have hc := pow2_mod4_cases (nu2 d)
   refine ⟨?_, ?_, ?_, ?_⟩
-  · intro h0; simp [h0]; omega
-  · intro h1; simp [h1]; omega
-  · intro h2; simp [h2]; omega
-  · intro h3; simp [h3]; omega
+  · intro h0; have hp := hc.1 h0; omega
+  · intro h1; have hp := hc.2.1 h1; omega
+  · intro h2; have hp := hc.2.2.1 h2; omega
+  · intro h3; have hp := hc.2.2.2 h3; omega
 
 /-- Odd-Rank Obstruction: for EVERY odd rank d = 2*m + 1 (including SU(3)!), nu_2(d) = 0. -/
 theorem nu2_odd (m : Nat) : nu2 (2 * m + 1) = 0 := by
-  unfold nu2
-  have h : (2 * m + 1) % 2 ≠ 0 := by omega
-  simp [h]
+  unfold nu2 nu2Aux
+  have hmod : (2 * m + 1) % 2 ≠ 0 := by omega
+  simp [hmod]
 
 /-- Gauge-Rank Non-Monotonicity Theorem:
     SU(2) (d = 2, n_max = 6) STRICTLY beats EVERY odd-rank gauge group U(2m+1) (n_max = 4),
@@ -380,7 +380,7 @@ theorem nu2_odd (m : Nat) : nu2 (2 * m + 1) = 0 := by
 theorem su2_beats_all_odd_ranks (m : Nat) :
     nMaxComplex (2 * m + 1) = 4 ∧ nMaxComplex 2 = 6 ∧ nMaxComplex (2 * m + 1) < nMaxComplex 2 := by
   have hodd : nu2 (2 * m + 1) = 0 := nu2_odd m
-  have h2 : nu2 2 = 1 := by decide
+  have h2 : nu2 2 = 1 := rfl
   unfold nMaxComplex
   rw [hodd, h2]
   exact ⟨rfl, rfl, by decide⟩
@@ -435,15 +435,15 @@ theorem k4_u1_strictly_beats_z2 :
 /-- Explicit 7 octonionic 8x8 skew-symmetric orthogonal matrices J_1..J_7 over Z
     from the cyclic Fano plane {(1,2,4),(2,3,5),(3,4,6),(4,5,7),(5,6,1),(6,7,2),(7,1,3)}. -/
 def octMulPair : Fin 8 → Fin 8 → Fin 8 × Int
-  | 0, j => (j, 1)
-  | i, 0 => (i, 1)
-  | 1, 1 => (0, -1) | 1, 2 => (4, 1)  | 1, 3 => (7, -1) | 1, 4 => (2, -1) | 1, 5 => (6, -1) | 1, 6 => (5, 1)  | 1, 7 => (3, 1)
-  | 2, 1 => (4, -1) | 2, 2 => (0, -1) | 2, 3 => (5, 1)  | 2, 4 => (1, 1)  | 2, 5 => (3, -1) | 2, 6 => (7, -1) | 2, 7 => (6, 1)
-  | 3, 1 => (7, 1)  | 3, 2 => (5, -1) | 3, 3 => (0, -1) | 3, 4 => (6, 1)  | 3, 5 => (2, 1)  | 3, 6 => (4, -1) | 3, 7 => (1, -1)
-  | 4, 1 => (2, 1)  | 4, 2 => (1, -1) | 4, 3 => (6, -1) | 4, 4 => (0, -1) | 4, 5 => (7, 1)  | 4, 6 => (3, 1)  | 4, 7 => (5, -1)
-  | 5, 1 => (6, 1)  | 5, 2 => (3, 1)  | 5, 3 => (2, -1) | 5, 4 => (7, -1) | 5, 5 => (0, -1) | 5, 6 => (1, -1) | 5, 7 => (4, 1)
-  | 6, 1 => (5, -1) | 6, 2 => (7, 1)  | 6, 3 => (4, 1)  | 6, 4 => (3, -1) | 6, 5 => (1, 1)  | 6, 6 => (0, -1) | 6, 7 => (2, -1)
-  | 7, 1 => (3, -1) | 7, 2 => (6, -1) | 7, 3 => (1, 1)  | 7, 4 => (5, 1)  | 7, 5 => (4, -1) | 7, 6 => (2, 1)  | 7, 7 => (0, -1)
+  | ⟨0, _⟩, j => (j, 1)
+  | i, ⟨0, _⟩ => (i, 1)
+  | ⟨1, _⟩, ⟨1, _⟩ => (0, -1) | ⟨1, _⟩, ⟨2, _⟩ => (4, 1)  | ⟨1, _⟩, ⟨3, _⟩ => (7, 1)  | ⟨1, _⟩, ⟨4, _⟩ => (2, -1) | ⟨1, _⟩, ⟨5, _⟩ => (6, 1)  | ⟨1, _⟩, ⟨6, _⟩ => (5, -1) | ⟨1, _⟩, ⟨7, _⟩ => (3, -1)
+  | ⟨2, _⟩, ⟨1, _⟩ => (4, -1) | ⟨2, _⟩, ⟨2, _⟩ => (0, -1) | ⟨2, _⟩, ⟨3, _⟩ => (5, 1)  | ⟨2, _⟩, ⟨4, _⟩ => (1, 1)  | ⟨2, _⟩, ⟨5, _⟩ => (3, -1) | ⟨2, _⟩, ⟨6, _⟩ => (7, 1)  | ⟨2, _⟩, ⟨7, _⟩ => (6, -1)
+  | ⟨3, _⟩, ⟨1, _⟩ => (7, -1) | ⟨3, _⟩, ⟨2, _⟩ => (5, -1) | ⟨3, _⟩, ⟨3, _⟩ => (0, -1) | ⟨3, _⟩, ⟨4, _⟩ => (6, 1)  | ⟨3, _⟩, ⟨5, _⟩ => (2, 1)  | ⟨3, _⟩, ⟨6, _⟩ => (4, -1) | ⟨3, _⟩, ⟨7, _⟩ => (1, 1)
+  | ⟨4, _⟩, ⟨1, _⟩ => (2, 1)  | ⟨4, _⟩, ⟨2, _⟩ => (1, -1) | ⟨4, _⟩, ⟨3, _⟩ => (6, -1) | ⟨4, _⟩, ⟨4, _⟩ => (0, -1) | ⟨4, _⟩, ⟨5, _⟩ => (7, 1)  | ⟨4, _⟩, ⟨6, _⟩ => (3, 1)  | ⟨4, _⟩, ⟨7, _⟩ => (5, -1)
+  | ⟨5, _⟩, ⟨1, _⟩ => (6, -1) | ⟨5, _⟩, ⟨2, _⟩ => (3, 1)  | ⟨5, _⟩, ⟨3, _⟩ => (2, -1) | ⟨5, _⟩, ⟨4, _⟩ => (7, -1) | ⟨5, _⟩, ⟨5, _⟩ => (0, -1) | ⟨5, _⟩, ⟨6, _⟩ => (1, 1)  | ⟨5, _⟩, ⟨7, _⟩ => (4, 1)
+  | ⟨6, _⟩, ⟨1, _⟩ => (5, 1)  | ⟨6, _⟩, ⟨2, _⟩ => (7, -1) | ⟨6, _⟩, ⟨3, _⟩ => (4, 1)  | ⟨6, _⟩, ⟨4, _⟩ => (3, -1) | ⟨6, _⟩, ⟨5, _⟩ => (1, -1) | ⟨6, _⟩, ⟨6, _⟩ => (0, -1) | ⟨6, _⟩, ⟨7, _⟩ => (2, 1)
+  | ⟨7, _⟩, ⟨1, _⟩ => (3, 1)  | ⟨7, _⟩, ⟨2, _⟩ => (6, 1)  | ⟨7, _⟩, ⟨3, _⟩ => (1, -1) | ⟨7, _⟩, ⟨4, _⟩ => (5, 1)  | ⟨7, _⟩, ⟨5, _⟩ => (4, -1) | ⟨7, _⟩, ⟨6, _⟩ => (2, -1) | ⟨7, _⟩, ⟨7, _⟩ => (0, -1)
 
 def octAct (a : Fin 7) (v : Fin 8 × Int) : Fin 8 × Int :=
   let (k, s) := octMulPair ⟨a.val + 1, by omega⟩ v.1
@@ -490,9 +490,9 @@ theorem kerdock_mub_exact_excess_identity (t : Int) :
     2 * (k * (n - 1) + (M - 1) * q * t) - (n * (n - 1) + k * (k + 1)) =
       3 * q * (t - 1) * (t - 1) := by
   dsimp only
-  set Q := t * t
-  set N := 2 * t * Q
-  set K := (2 * t - 1) * Q
+  let Q := t * t
+  let N := 2 * t * Q
+  let K := (2 * t - 1) * Q
   have hNQ : N = K + Q := by
     show 2 * t * Q = (2 * t - 1) * Q + Q
     rw [Int.sub_mul, Int.one_mul]; omega
