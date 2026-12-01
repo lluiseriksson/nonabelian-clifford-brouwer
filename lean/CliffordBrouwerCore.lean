@@ -106,7 +106,8 @@ theorem holder_424_polynomial_identity (S T : Int) :
     rw [Int.sub_mul, Int.mul_sub, Int.mul_sub, Int.mul_comm T S]
     omega
   have e2 : (S - T) * (S - T) * (S - T) * T = m3 - 3 * m2 + 3 * m1 - m0 := by
-    rw [e1, Int.mul_sub, Int.add_mul, Int.sub_mul, Int.add_mul, Int.sub_mul, Int.sub_mul]
+    rw [e1]
+    simp only [Int.mul_sub, Int.add_mul, Int.sub_mul]
     have h_sss : S * S * S * T = m3 := by simp only [m3, Int.mul_assoc]
     have h_2sts : 2 * (S * T) * S * T = 2 * m2 := by
       calc 2 * (S * T) * S * T
@@ -146,14 +147,11 @@ theorem holder_424_polynomial_identity (S T : Int) :
     rw [e3, qform, Int.add_mul, Int.sub_mul]
     rw [Int.mul_add, Int.mul_sub, Int.mul_add, Int.mul_sub, Int.mul_add, Int.mul_sub]
     have p1 : S * S * (27 * (S * S)) = 27 * m4 := by
-      rw [Int.mul_left_comm (S * S) 27 (S * S), ← Int.mul_comm (S * S) 27]
-      simp only [m4, Int.mul_assoc]
+      rw [Int.mul_left_comm (S * S) 27 (S * S)]; simp only [m4, Int.mul_assoc]
     have p2 : S * S * (40 * (S * T)) = 40 * m3 := by
-      rw [Int.mul_left_comm (S * S) 40 (S * T), ← Int.mul_comm (S * S) 40]
-      simp only [m3, Int.mul_assoc]
+      rw [Int.mul_left_comm (S * S) 40 (S * T)]; simp only [m3, Int.mul_assoc]
     have p3 : S * S * (16 * (T * T)) = 16 * m2 := by
-      rw [Int.mul_left_comm (S * S) 16 (T * T), ← Int.mul_comm (S * S) 16]
-      simp only [m2, Int.mul_assoc]
+      rw [Int.mul_left_comm (S * S) 16 (T * T)]; simp only [m2, Int.mul_assoc]
     have p4 : 8 * (S * T) * (27 * (S * S)) = 216 * m3 := by
       calc 8 * (S * T) * (27 * (S * S))
           = (8 * 27) * ((S * T) * (S * S)) := by
@@ -176,13 +174,17 @@ theorem holder_424_polynomial_identity (S T : Int) :
       calc 8 * (S * T) * (16 * (T * T))
           = (8 * 16) * ((S * T) * (T * T)) := by
               rw [Int.mul_assoc 8, Int.mul_left_comm (S * T) 16 (T * T), ← Int.mul_assoc 8 16]
-        _ = 128 * m1 := by simp only [m1, Int.mul_assoc]; rfl
+        _ = 128 * m1 := by
+              have : (S * T) * (T * T) = m1 := by simp only [m1, Int.mul_assoc]
+              rw [this]; rfl
     have p7 : 16 * (T * T) * (27 * (S * S)) = 432 * m2 := by
       calc 16 * (T * T) * (27 * (S * S))
           = (16 * 27) * ((T * T) * (S * S)) := by
               rw [Int.mul_assoc 16, Int.mul_left_comm (T * T) 27 (S * S), ← Int.mul_assoc 16 27]
         _ = 432 * m2 := by
-              rw [Int.mul_comm (T * T) (S * S)]; simp only [m2, Int.mul_assoc]; rfl
+              have : (T * T) * (S * S) = m2 := by
+                rw [Int.mul_comm (T * T) (S * S)]; simp only [m2, Int.mul_assoc]
+              rw [this]; rfl
     have p8 : 16 * (T * T) * (40 * (S * T)) = 640 * m1 := by
       calc 16 * (T * T) * (40 * (S * T))
           = (16 * 40) * ((T * T) * (S * T)) := by
@@ -197,7 +199,9 @@ theorem holder_424_polynomial_identity (S T : Int) :
       calc 16 * (T * T) * (16 * (T * T))
           = (16 * 16) * ((T * T) * (T * T)) := by
               rw [Int.mul_assoc 16, Int.mul_left_comm (T * T) 16 (T * T), ← Int.mul_assoc 16 16]
-        _ = 256 * m0 := by simp only [m0, Int.mul_assoc]; rfl
+        _ = 256 * m0 := by
+              have : (T * T) * (T * T) = m0 := by simp only [m0, Int.mul_assoc]
+              rw [this]; rfl
     rw [p1, p2, p3, p4, p5, p6, p7, p8, p9]
     omega
   rw [hlhs, hrhs]
@@ -371,8 +375,7 @@ theorem clifford_bott_resonance_mod4 (d : Nat) :
 /-- Odd-Rank Obstruction: for EVERY odd rank d = 2*m + 1 (including SU(3)!), nu_2(d) = 0. -/
 theorem nu2_odd (m : Nat) : nu2 (2 * m + 1) = 0 := by
   unfold nu2 nu2Aux
-  have hmod : (2 * m + 1) % 2 ≠ 0 := by omega
-  simp [hmod]
+  simp
 
 /-- Gauge-Rank Non-Monotonicity Theorem:
     SU(2) (d = 2, n_max = 6) STRICTLY beats EVERY odd-rank gauge group U(2m+1) (n_max = 4),
@@ -444,6 +447,7 @@ def octMulPair : Fin 8 → Fin 8 → Fin 8 × Int
   | ⟨5, _⟩, ⟨1, _⟩ => (6, -1) | ⟨5, _⟩, ⟨2, _⟩ => (3, 1)  | ⟨5, _⟩, ⟨3, _⟩ => (2, -1) | ⟨5, _⟩, ⟨4, _⟩ => (7, -1) | ⟨5, _⟩, ⟨5, _⟩ => (0, -1) | ⟨5, _⟩, ⟨6, _⟩ => (1, 1)  | ⟨5, _⟩, ⟨7, _⟩ => (4, 1)
   | ⟨6, _⟩, ⟨1, _⟩ => (5, 1)  | ⟨6, _⟩, ⟨2, _⟩ => (7, -1) | ⟨6, _⟩, ⟨3, _⟩ => (4, 1)  | ⟨6, _⟩, ⟨4, _⟩ => (3, -1) | ⟨6, _⟩, ⟨5, _⟩ => (1, -1) | ⟨6, _⟩, ⟨6, _⟩ => (0, -1) | ⟨6, _⟩, ⟨7, _⟩ => (2, 1)
   | ⟨7, _⟩, ⟨1, _⟩ => (3, 1)  | ⟨7, _⟩, ⟨2, _⟩ => (6, 1)  | ⟨7, _⟩, ⟨3, _⟩ => (1, -1) | ⟨7, _⟩, ⟨4, _⟩ => (5, 1)  | ⟨7, _⟩, ⟨5, _⟩ => (4, -1) | ⟨7, _⟩, ⟨6, _⟩ => (2, -1) | ⟨7, _⟩, ⟨7, _⟩ => (0, -1)
+  | _, _ => (0, 0)
 
 def octAct (a : Fin 7) (v : Fin 8 × Int) : Fin 8 × Int :=
   let (k, s) := octMulPair ⟨a.val + 1, by omega⟩ v.1
@@ -501,7 +505,7 @@ theorem kerdock_mub_exact_excess_identity (t : Int) :
     rw [hNQ]
     have eA : (K + Q) * (K + Q - 1) = K * (K + Q - 1) + Q * (K + Q - 1) := Int.add_mul K Q _
     have eB : K * (K + Q - 1) - K * (K + 1) = K * Q - 2 * K := by
-      rw [Int.mul_sub, Int.mul_add, Int.mul_add, Int.mul_one, Int.mul_one]; omega
+      rw [Int.mul_sub, Int.mul_add, Int.mul_add, Int.mul_one]; omega
     have eC : Q * (K + Q - 1) = K * Q + Q * Q - Q := by
       rw [Int.mul_sub, Int.mul_add, Int.mul_one, Int.mul_comm Q K]
     omega
